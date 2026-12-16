@@ -1,0 +1,21 @@
+!!python/object/apply:collections.OrderedDict
+- - - algo
+    - PPO
+  - - conf_file
+    - null
+  - - env
+    - WebsocketChess-v0
+  - - hyperparams
+    - null
+  - - log_folder
+    - trained-agents
+  - - n_timesteps
+    - -1
+  - - save_freq
+    - 0
+  - - tensorboard_log
+    - logs
+  - - trained_agent
+    - ''
+  - - verbose
+    - 0

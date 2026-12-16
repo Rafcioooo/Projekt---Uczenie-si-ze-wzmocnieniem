@@ -1,0 +1,19 @@
+CartPole-v1:
+  policy: 'MlpPolicy'
+  n_timesteps: 100000
+
+WebsocketPong-v0:
+  policy: 'MlpPolicy'
+  n_timesteps: 200000
+  state_stack: 3
+
+WebsocketChess-v0:
+  policy: 'MlpPolicy'
+  n_timesteps: 100000
+  n_steps: 512
+  batch_size: 64
+  n_epochs: 5
+  gamma: 0.99
+  learning_rate: 0.0003
+  ent_coef: 0.01
+  policy_kwargs: "dict(net_arch=[dict(pi=[512, 256], vf=[512, 256])])"
