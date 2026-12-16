@@ -1,0 +1,43 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "exclude": [],
+  "compilerOptions": {
+    "outDir": "./dist/out-tsc",
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "declaration": false,
+    "experimentalDecorators": true,
+    "moduleResolution": "bundler",
+    "baseUrl": "src",
+    "paths": {
+      "rag-2-games-lib": ["./dist/rag-2-games-lib"],
+      "@env/*": ["environments/*"],
+      "@utils/*": ["utils/*"],
+      "@endpoints/*": ["app/shared/services/endpoints/*"],
+      "@api-models/*": ["app/shared/models/api-models/*"],
+      "@gameModels/*": ["app/game/models/*"],
+      "@commonComponents/*": ["app/shared/components/common/*"],
+      "@dashboardComponents/*": ["app/dashboard/components/shared/*"],
+      "@games/*": ["app/game/games/*"]
+    },
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "useDefineForClassFields": false,
+    "lib": ["ES2022", "dom"]
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  }
+}
