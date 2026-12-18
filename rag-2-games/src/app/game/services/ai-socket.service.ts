@@ -13,6 +13,7 @@ export class AiSocketService {
   private _previousData = '';
 
   public isDataExchangeDesired = false;
+  public isKeepAliveEnabled = false;
   private _ping = 0;
   private _lastPingSentTime = 0;
 
@@ -158,7 +159,9 @@ export class AiSocketService {
   private resetInactivityTimeout(): void {
     if (this._inactivityTimeoutID) {
       clearTimeout(this._inactivityTimeoutID);
+      this._inactivityTimeoutID = null;
     }
+    if (this.isKeepAliveEnabled) return;
     this._inactivityTimeoutID = setTimeout(() => {
       console.log('No activity detected. Closing WebSocket connection.');
       this.closeSocket();

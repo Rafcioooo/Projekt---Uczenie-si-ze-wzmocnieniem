@@ -1,5 +1,8 @@
+import json
 import random
 import numpy as np
+
+from tornado.ioloop import IOLoop
 
 from src.envs.web_env import WebsocketEnv
 from gym.spaces import Box, Discrete
@@ -14,7 +17,7 @@ OBS_SIZE = PLANES * BOARD_SQUARES + 2 * BOARD_SQUARES + 4 + 8 + 2
 MATERIAL_REWARD = 0.1
 ILLEGAL_MOVE_PENALTY = 0.05
 WIN_REWARD = 5.0
-MAX_AGENT_MOVES = 200
+MAX_AGENT_MOVES = 300
 DECISION_TIMEOUT = 1.0
 
 NOOP_ACTION = {'move': 0, 'action': 0, 'uci': None, 'restart': 0}
@@ -86,6 +89,8 @@ class WebsocketChess(WebsocketEnv):
         self._heartbeat = 0
         self._agent_moves = 0
         self._illegal_moves = 0
+        self._socket_handler = None
+        self._ioloop = None
 
     # --- websocket thread ---
 
@@ -110,9 +115,29 @@ class WebsocketChess(WebsocketEnv):
         if not self.connection_event.is_set():
             self.connection_event.set()
 
+    def register_socket(self, handler) -> None:
+        self._socket_handler = handler
+        self._ioloop = IOLoop.current() if handler is not None else None
+
+    def _poke(self) -> None:
+        """Send the last action again with a changed field, so the browser resumes sending."""
+        handler = self._socket_handler
+        ioloop = self._ioloop
+        if handler is None or ioloop is None:
+            return
+        self._heartbeat ^= 1
+        payload = json.dumps({**self._last_sent, 'heartbeat': self._heartbeat})
+
+        def send() -> None:
+            if handler.ws_connection is not None:
+                handler.write_message(payload)
+
+        ioloop.add_callback(send)
+
     def return_prediction(self) -> dict:
         if self._reply_mode == 'repeat':
-            return self._last_sent
+            self._heartbeat ^= 1
+            return {**self._last_sent, 'heartbeat': self._heartbeat}
         if self._reply_mode == 'decide' and self.new_action_event.wait(timeout=DECISION_TIMEOUT):
             self.new_action_event.clear()
             self._answered_key = self._delivered_key
@@ -124,13 +149,18 @@ class WebsocketChess(WebsocketEnv):
 
     # --- training thread ---
 
+    def _wait_for_observation(self):
+        while not self.new_obs_event.wait(1.5):
+            self._poke()
+        return self.get_observation()
+
     def reset(self):
         if not self.first_step:
             self._queue_action({**NOOP_ACTION, 'restart': 1})
-        observation = self.get_observation()
+        observation = self._wait_for_observation()
         while self.state['isGameOver']:
             self._queue_action({**NOOP_ACTION, 'restart': 1})
-            observation = self.get_observation()
+            observation = self._wait_for_observation()
         self.log_repeated_observation(observation, "reset")
         self._agent_moves = 0
         self._illegal_moves = 0
@@ -141,6 +171,16 @@ class WebsocketChess(WebsocketEnv):
         uci, is_illegal = self.decode_action(int(action))
         previous_balance = self.material_balance(self.state)
         self._queue_action({**NOOP_ACTION, 'uci': uci})
+        misses = 0
+        while not self.new_obs_event.wait(1.5):
+            misses += 1
+            # the browser stopped sending because nothing in the reply changed
+            if misses >= 2 and self.state.get('legalMoves'):
+                uci = random.choice(self.state['legalMoves'])
+                is_illegal = True
+                self._queue_action({**NOOP_ACTION, 'uci': uci})
+                misses = 0
+            self._poke()
         observation = self.get_observation()
         self.log_repeated_observation(observation, "step")
         self._agent_moves += 1
@@ -185,12 +225,19 @@ class WebsocketChess(WebsocketEnv):
         if candidates:
             return (uci + 'q' if uci + 'q' in candidates else candidates[0]), False
         same_piece = [m for m in legal_moves if m.startswith(uci[:2])]
-        return random.choice(same_piece or legal_moves), True
+        fallback = same_piece or legal_moves
+        if not fallback:
+            return '0000', True
+        return random.choice(fallback), True
 
     def action_masks(self) -> np.ndarray:
+        legal_moves: List[str] = self.state['legalMoves']
+        if not legal_moves:
+            # an all-False mask makes the masked distribution undefined (NaN)
+            return np.ones(self.action_space.n, dtype=bool)
         flip = self.color == 'BLACK'
         mask = np.zeros(self.action_space.n, dtype=bool)
-        for uci in self.state['legalMoves']:
+        for uci in legal_moves:
             mask[square_index(uci[:2], flip) * BOARD_SQUARES + square_index(uci[2:4], flip)] = True
         return mask
 
@@ -205,6 +252,7 @@ class WebsocketChess(WebsocketEnv):
 
     def _queue_action(self, action: dict) -> None:
         self.action = action
+        self._last_sent = dict(action)
         self.new_action_event.set()
 
     def render(self):

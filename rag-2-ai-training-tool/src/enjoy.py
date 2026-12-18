@@ -4,7 +4,7 @@ import os
 from src.utils import (
     ALGORITHMS, get_model_path, is_websocket_env,
     check_env_exist, get_saved_hyperparams, restore_env,
-    get_saved_stats
+    get_saved_stats, mask_kwargs
 )
 from src.route import get_routes
 from src.websocket import find_free_port, run_socket, stop_socket
@@ -64,7 +64,11 @@ def enjoy() -> None:
             done = False
 
             while not done:
-                action, _states = model.predict(observation=obs, deterministic=args.deterministic)
+                action, _states = model.predict(
+                    observation=obs,
+                    deterministic=args.deterministic,
+                    **mask_kwargs(env, algo),
+                )
                 obs, reward, done, info = env.step(action)
                 if not is_websocket:
                     env.render(mode="human")

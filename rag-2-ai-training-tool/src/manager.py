@@ -10,7 +10,7 @@ from src.callbacks import EpisodeMetricsCallback
 from src.utils import (
     ALGORITHMS, get_latest_run_id, is_websocket_env,
     get_saved_hyperparams, restore_env, BLOCKED_ALGORITHMS_WS,
-    get_saved_stats
+    get_saved_stats, supports_action_masks
 )
 from src.route import get_routes
 from src.websocket import find_free_port, run_socket, stop_socket
@@ -63,6 +63,13 @@ class TrainingManager:
         self.norm_obs = False
         self.norm_reward = False
 
+    def _check_algo_support(self) -> None:
+        self.is_websocket = is_websocket_env(self.env)
+        if self.is_websocket and self.algo in BLOCKED_ALGORITHMS_WS:
+            raise ValueError(f"Env {self.env_name} doesn't support {self.algo} yet.")
+        if self.algo == "MaskablePPO" and not supports_action_masks(self.env):
+            raise ValueError(f"Env {self.env_name} doesn't provide action_masks() required by MaskablePPO.")
+
     def _load_model(self, env: gym.Env, hyperparams: dict[str, Any]) -> BaseAlgorithm:
         del hyperparams["policy"]
         if "policy_kwargs" in hyperparams.keys():
@@ -78,9 +85,7 @@ class TrainingManager:
 
     def _get_default_parameters(self) -> Dict[str, Any]:
         self.env = gym.make(self.env_name)
-        self.is_websocket = is_websocket_env(self.env)
-        if self.is_websocket and self.algo in BLOCKED_ALGORITHMS_WS:
-            raise ValueError(f"Env {self.env_name} doesn't support {self.algo} yet.")
+        self._check_algo_support()
         obs_space = self.env.observation_space
         if isinstance(obs_space, gym.spaces.Dict):
             if self.algo == "ARS":
@@ -145,9 +150,7 @@ class TrainingManager:
         _hyperparams = self._preprocess_hyperparams(save_hyperparams)
         if self.env is None:
             self.env = self._setup_env(save_hyperparams)
-        self.is_websocket = is_websocket_env(self.env)
-        if self.is_websocket and self.algo in BLOCKED_ALGORITHMS_WS:
-            raise ValueError(f"Env {self.env_name} doesn't support {self.algo} yet.")
+        self._check_algo_support()
         if self.continue_training:
             model = self._load_model(env=self.env, hyperparams=_hyperparams)
         else:
@@ -178,7 +181,7 @@ class TrainingManager:
         try:
             if self.is_websocket:
                 ioloop, server = run_socket(port=find_free_port(), routes=get_routes(env=self.env))
-                self.env.connection_event.wait()
+                self.env.unwrapped.connection_event.wait()
             model.learn(
                 total_timesteps=self.n_timesteps,
                 callback=CallbackList(callbacks),

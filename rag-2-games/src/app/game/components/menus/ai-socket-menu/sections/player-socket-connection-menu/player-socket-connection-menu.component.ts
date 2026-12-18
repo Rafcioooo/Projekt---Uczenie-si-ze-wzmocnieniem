@@ -143,6 +143,8 @@ export class PlayerSocketConnectionMenuComponent
   public canEditInput = true;
 
   public ngOnInit(): void {
+    this.aiSocketService.isKeepAliveEnabled =
+      this._urlParamService.getQueryParam('keep-alive') === '1';
     this._restartSubscription = this.gameRestart.subscribe(() => {
       console.log('Restart - ai socket'); //can be used
     });
@@ -162,7 +164,7 @@ export class PlayerSocketConnectionMenuComponent
     this._pageVisibilitySubscription = this._pageVisibilityService
       .getVisibilityState()
       .subscribe(isVisible => {
-        if (!isVisible) {
+        if (!isVisible && !this.aiSocketService.isKeepAliveEnabled) {
           this.aiSocketService.pauseDataExchange();
         } else if (!this.isPaused) {
           this.aiSocketService.resumeDataExchange(

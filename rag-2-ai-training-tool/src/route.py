@@ -15,8 +15,10 @@ EXTRA_ROUTES = {
 
 
 def get_routes(env: gym.Env) -> List[Tuple[str, Type, dict]]:
-    routes = [(r"/ws/agent/", AiHandler, dict(env=env))]
-    env_name = env.spec.id
+    # always hand the raw WebsocketEnv to handlers (not Monitor / VecEnv wrappers)
+    raw_env = env.unwrapped
+    routes = [(r"/ws/agent/", AiHandler, dict(env=raw_env))]
+    env_name = raw_env.spec.id if raw_env.spec is not None else env.spec.id
     if env_name in EXTRA_ROUTES:
         extra_routes = EXTRA_ROUTES[env_name]
         routes.extend(extra_routes if isinstance(extra_routes, list) else [extra_routes])

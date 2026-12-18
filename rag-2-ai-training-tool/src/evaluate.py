@@ -6,7 +6,7 @@ from collections import defaultdict
 from src.utils import (
     ALGORITHMS, get_model_path, is_websocket_env,
     check_env_exist, get_saved_hyperparams, restore_env,
-    get_saved_stats
+    get_saved_stats, mask_kwargs
 )
 from src.route import get_routes
 from src.websocket import find_free_port, run_socket, stop_socket
@@ -75,7 +75,11 @@ def evaluate() -> None:
             episode_length = 0
 
             while not done:
-                action, _states = model.predict(observation=obs, deterministic=args.deterministic)
+                action, _states = model.predict(
+                    observation=obs,
+                    deterministic=args.deterministic,
+                    **mask_kwargs(env, algo),
+                )
                 obs, reward, done, info = env.step(action)
                 if args.render and not is_websocket:
                     env.render(mode="human")

@@ -35,7 +35,18 @@ class BaseHandler(WebSocketHandler):
 class AiHandler(BaseHandler):
 
     def initialize(self, env: Union[WebsocketEnv, Wrapper]):
-        self.env = env
+        self.env = env.unwrapped if isinstance(env, Wrapper) else env
+
+    def open(self):
+        # unblock train/evaluate as soon as the browser connects (before the first state)
+        if not self.env.connection_event.is_set():
+            self.env.connection_event.set()
+        if hasattr(self.env, 'register_socket'):
+            self.env.register_socket(self)
+
+    def on_close(self):
+        if hasattr(self.env, 'register_socket'):
+            self.env.register_socket(None)
 
     async def send_prediction(self, data: dict) -> None:
         self.env.update_observation(data)

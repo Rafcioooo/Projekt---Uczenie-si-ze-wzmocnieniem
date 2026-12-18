@@ -22,6 +22,17 @@ def is_websocket_env(env: gym.Env) -> bool:
     return isinstance(env, WebsocketEnv)
 
 
+def supports_action_masks(env: gym.Env) -> bool:
+    return callable(getattr(env.unwrapped, "action_masks", None))
+
+
+def mask_kwargs(env: gym.Env, algo: str) -> Dict[str, np.ndarray]:
+    """Extra predict() arguments; only MaskablePPO accepts action_masks."""
+    if algo != "MaskablePPO" or not supports_action_masks(env):
+        return {}
+    return {"action_masks": env.unwrapped.action_masks()}
+
+
 def check_env_exist(env_name: str) -> None:
     registered_envs = set(gym.envs.registry.env_specs.keys())
     if env_name not in registered_envs:
@@ -49,7 +60,7 @@ ALGORITHMS: Dict[str, Type[BaseAlgorithm]] = {
     "MaskablePPO": MaskablePPO
 }
 
-BLOCKED_ALGORITHMS_WS: Set[str] = {"DDPG", "SAC", "TD3", "ARS", "TQC", "MaskablePPO"}
+BLOCKED_ALGORITHMS_WS: Set[str] = {"DDPG", "SAC", "TD3", "ARS", "TQC"}
 
 
 def get_latest_run_id(log_path: str, env_name: str) -> int:
